@@ -553,5 +553,64 @@ for (var initI = 0; initI < PAPER_KEYS.length; initI++) {
 switchTab('fr');
 </script>
 
+
+<!-- ===== Visitor analytics (GoatCounter) =====
+     1. Sign up free at https://www.goatcounter.com
+     2. Replace YOURCODE below (2 places) with your GoatCounter code
+     3. View stats at https://YOURCODE.goatcounter.com -->
+<script data-goatcounter="https://YOURCODE.goatcounter.com/count"
+        async src="//gc.zgo.at/count.js"></script>
+<script>
+(function () {
+  function gcEvent(name, title) {
+    try {
+      if (window.goatcounter && window.goatcounter.count) {
+        window.goatcounter.count({ path: name, title: title || name, event: true });
+      }
+    } catch (e) {}
+  }
+  function caseId(tabKey, idx) {
+    try { return ALL_DATA[tabKey][idx].case_id; } catch (e) { return idx + 1; }
+  }
+  var lastTab = null;
+
+  // Paper tab opened (P1 FR, P2 AFM, ...)
+  var origSwitch = window.switchTab;
+  window.switchTab = function (tabKey) {
+    var r = origSwitch.apply(this, arguments);
+    if (tabKey !== lastTab) { lastTab = tabKey; gcEvent('paper-' + tabKey, 'Opened paper ' + tabKey.toUpperCase()); }
+    return r;
+  };
+
+  // Case started / retried
+  var origStart = window.startCase;
+  window.startCase = function (tabKey, idx) {
+    var r = origStart.apply(this, arguments);
+    gcEvent('start-' + tabKey + '-case' + caseId(tabKey, idx), 'Started ' + tabKey.toUpperCase() + ' case ' + caseId(tabKey, idx));
+    return r;
+  };
+
+  // Case submitted, with score band
+  var origSubmit = window.submitExam;
+  window.submitExam = function (tabKey) {
+    var already = appState[tabKey] && appState[tabKey].submitted;
+    var r = origSubmit.apply(this, arguments);
+    if (!already) {
+      try {
+        var st = appState[tabKey], sc = ALL_DATA[tabKey][st.caseIdx], cor = 0;
+        for (var i = 0; i < sc.questions.length; i++) {
+          if (st.answers[sc.questions[i].id] === sc.questions[i].correct_answer) cor++;
+        }
+        var pct = Math.round(cor / sc.questions.length * 100);
+        var band = pct >= 70 ? '70-100' : pct >= 50 ? '50-69' : '0-49';
+        gcEvent('submit-' + tabKey + '-case' + sc.case_id, 'Submitted ' + tabKey.toUpperCase() + ' case ' + sc.case_id);
+        gcEvent('score-' + tabKey + '-' + band, tabKey.toUpperCase() + ' score ' + band + '%');
+      } catch (e) {}
+    }
+    return r;
+  };
+})();
+</script>
+
 </body>
 </html>
